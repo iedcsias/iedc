@@ -10,7 +10,9 @@ import {
   getRoleAcronym,
   getRoleFullTitle,
   getDepartmentName,
-  sortMembersByIdNumber
+  sortMembersByIdNumber,
+  fetchSiteContent,
+  saveSiteContent
 } from '@/lib/db';
 import ANNOUNCEMENTS from '@/data/announcements';
 import DEFAULT_ACTIVITIES from '@/data/activities';
@@ -272,6 +274,68 @@ export default function AdminPage() {
         // Keep defaults
       }
     }
+
+    // Hydrate all sections from Supabase so production & all devices stay in sync
+    async function loadRemoteSiteContent() {
+      const [remoteEvents, remoteNews, remoteActivities, remoteGallery, remoteGalConfig] =
+        await Promise.all([
+          fetchSiteContent('upcoming_events'),
+          fetchSiteContent('hero_news'),
+          fetchSiteContent('activities'),
+          fetchSiteContent('gallery_photos'),
+          fetchSiteContent('gallery_config'),
+        ]);
+
+      if (Array.isArray(remoteEvents)) {
+        setEventsList(remoteEvents);
+        localStorage.setItem('iedc_upcoming_events_v1', JSON.stringify(remoteEvents));
+      } else {
+        try {
+          const localEvts = JSON.parse(localStorage.getItem('iedc_upcoming_events_v1') || 'null');
+          if (Array.isArray(localEvts) && localEvts.length > 0) saveSiteContent('upcoming_events', localEvts);
+        } catch {}
+      }
+      if (Array.isArray(remoteNews)) {
+        setNewsList(remoteNews);
+        localStorage.setItem('iedc_hero_news_v1', JSON.stringify(remoteNews));
+      } else {
+        try {
+          const localNews = JSON.parse(localStorage.getItem('iedc_hero_news_v1') || 'null');
+          if (Array.isArray(localNews) && localNews.length > 0) saveSiteContent('hero_news', localNews);
+        } catch {}
+      }
+      if (Array.isArray(remoteActivities)) {
+        setActivitiesList(remoteActivities);
+        localStorage.setItem('iedc_activities_v1', JSON.stringify(remoteActivities));
+      } else {
+        try {
+          const localActs = JSON.parse(localStorage.getItem('iedc_activities_v1') || 'null');
+          if (Array.isArray(localActs) && localActs.length > 0) saveSiteContent('activities', localActs);
+        } catch {}
+      }
+      if (Array.isArray(remoteGallery)) {
+        setGalleryList(remoteGallery);
+        localStorage.setItem('iedc_gallery_photos_v1', JSON.stringify(remoteGallery));
+      } else {
+        try {
+          const localGal = JSON.parse(localStorage.getItem('iedc_gallery_photos_v1') || 'null');
+          if (Array.isArray(localGal) && localGal.length > 0) saveSiteContent('gallery_photos', localGal);
+        } catch {}
+      }
+      if (remoteGalConfig && typeof remoteGalConfig === 'object') {
+        setGalTitle(remoteGalConfig.title ?? DEFAULT_GALLERY_CONFIG.title);
+        setGalSubtitle(remoteGalConfig.subtitle ?? DEFAULT_GALLERY_CONFIG.subtitle);
+        setGalBrowseLabel(remoteGalConfig.browseLabel ?? DEFAULT_GALLERY_CONFIG.browseLabel);
+        setGalBrowseUrl(remoteGalConfig.browseUrl ?? DEFAULT_GALLERY_CONFIG.browseUrl);
+        localStorage.setItem('iedc_gallery_config_v1', JSON.stringify(remoteGalConfig));
+      } else {
+        try {
+          const localCfg = JSON.parse(localStorage.getItem('iedc_gallery_config_v1') || 'null');
+          if (localCfg && typeof localCfg === 'object') saveSiteContent('gallery_config', localCfg);
+        } catch {}
+      }
+    }
+    loadRemoteSiteContent();
   }, []);
 
   const saveDatabaseToStorage = (updatedMembers) => {
@@ -644,10 +708,18 @@ export default function AdminPage() {
     setEvtActive(true);
   };
 
-  const persistEvents = (updated) => {
+  const syncToSupabase = async (key, value) => {
+    const res = await saveSiteContent(key, value);
+    if (!res.ok) {
+      showToast(`Saved locally, but Supabase sync failed (${res.error}). Run supabase_setup.sql in Supabase.`, true);
+    }
+  };
+
+  const persistEvents = async (updated) => {
     setEventsList(updated);
     localStorage.setItem('iedc_upcoming_events_v1', JSON.stringify(updated));
     window.dispatchEvent(new Event('iedc_events_updated'));
+    await syncToSupabase('upcoming_events', updated);
   };
 
   const handleSaveEvent = async (e) => {
@@ -726,6 +798,7 @@ export default function AdminPage() {
     setNewsList(updated);
     localStorage.setItem('iedc_hero_news_v1', JSON.stringify(updated));
     window.dispatchEvent(new Event('iedc_news_updated'));
+    syncToSupabase('hero_news', updated);
   };
 
   const handleSaveNews = (e) => {
@@ -794,6 +867,7 @@ export default function AdminPage() {
     setActivitiesList(updated);
     localStorage.setItem('iedc_activities_v1', JSON.stringify(updated));
     window.dispatchEvent(new Event('iedc_activities_updated'));
+    syncToSupabase('activities', updated);
   };
 
   const handleSaveActivity = (e) => {
@@ -895,6 +969,7 @@ export default function AdminPage() {
     setGalleryList(updated);
     localStorage.setItem('iedc_gallery_photos_v1', JSON.stringify(updated));
     window.dispatchEvent(new Event('iedc_gallery_updated'));
+    syncToSupabase('gallery_photos', updated);
   };
 
   const handleSaveGalleryPhoto = (e) => {
@@ -951,6 +1026,7 @@ export default function AdminPage() {
     if (!window.confirm('Reset gallery photos and text back to defaults?')) return;
     persistGalleryPhotos(DEFAULT_GALLERY_PHOTOS);
     localStorage.setItem('iedc_gallery_config_v1', JSON.stringify(DEFAULT_GALLERY_CONFIG));
+    syncToSupabase('gallery_config', DEFAULT_GALLERY_CONFIG);
     setGalTitle(DEFAULT_GALLERY_CONFIG.title);
     setGalSubtitle(DEFAULT_GALLERY_CONFIG.subtitle);
     setGalBrowseLabel(DEFAULT_GALLERY_CONFIG.browseLabel);
@@ -970,6 +1046,7 @@ export default function AdminPage() {
     };
     localStorage.setItem('iedc_gallery_config_v1', JSON.stringify(cfg));
     window.dispatchEvent(new Event('iedc_gallery_updated'));
+    syncToSupabase('gallery_config', cfg);
     showToast('Saved gallery text & button settings.');
   };
 
@@ -1007,6 +1084,7 @@ export default function AdminPage() {
                 style={{ textAlign: 'center', padding: '0.75rem', fontSize: '1rem' }}
                 autoFocus
                 required
+                suppressHydrationWarning
               />
             </div>
             
@@ -1020,6 +1098,7 @@ export default function AdminPage() {
               type="submit" 
               className="btn-premium btn-save" 
               style={{ width: '100%', padding: '0.75rem', fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+              suppressHydrationWarning
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
               Unlock Admin Panel
@@ -1037,9 +1116,37 @@ export default function AdminPage() {
           <img src="/IEDC LOGOS.png" alt="IEDC Logo" style={{ height: '45px', width: 'auto', objectFit: 'contain' }} />
           <h1 style={{ fontSize: '1.5rem', fontWeight: 800, letterSpacing: '-0.02em' }}>Admin Portal</h1>
         </div>
-        <button className="btn-premium btn-secondary" onClick={() => router.push('/leads')}>
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0z"></path><circle cx="12" cy="12" r="3"></circle></svg> View Directory
-        </button>
+        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn-premium btn-save"
+            onClick={async () => {
+              const results = await Promise.all([
+                saveSiteContent('upcoming_events', eventsList),
+                saveSiteContent('hero_news', newsList),
+                saveSiteContent('activities', activitiesList),
+                saveSiteContent('gallery_photos', galleryList),
+                saveSiteContent('gallery_config', {
+                  title: galTitle.trim() || DEFAULT_GALLERY_CONFIG.title,
+                  subtitle: galSubtitle.trim() || DEFAULT_GALLERY_CONFIG.subtitle,
+                  browseLabel: galBrowseLabel.trim() || DEFAULT_GALLERY_CONFIG.browseLabel,
+                  browseUrl: galBrowseUrl.trim() || DEFAULT_GALLERY_CONFIG.browseUrl,
+                }),
+              ]);
+              const failed = results.find((r) => !r.ok);
+              if (failed) {
+                showToast(`Sync failed: ${failed.error}. Run supabase_setup.sql in Supabase first.`, true);
+              } else {
+                showToast('All Events, News, Activities & Gallery synced to Supabase!');
+              }
+            }}
+          >
+            Sync Local → Cloud
+          </button>
+          <button className="btn-premium btn-secondary" onClick={() => router.push('/leads')}>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0z"></path><circle cx="12" cy="12" r="3"></circle></svg> View Directory
+          </button>
+        </div>
       </div>
 
       {/* Admin Navigation Tabs */}

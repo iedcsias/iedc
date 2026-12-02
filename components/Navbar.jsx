@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ANNOUNCEMENTS from "@/data/announcements";
+import { fetchSiteContent } from "@/lib/db";
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -30,12 +31,25 @@ export default function Navbar() {
     };
 
     loadNews();
+
+    let cancelled = false;
+    fetchSiteContent("hero_news").then((remote) => {
+      if (!cancelled && Array.isArray(remote)) {
+        setActiveAnn(remote.filter((n) => n && n.active !== false && n.title));
+        setTickerIdx(0);
+        try {
+          localStorage.setItem("iedc_hero_news_v1", JSON.stringify(remote));
+        } catch {}
+      }
+    });
+
     const onStorage = (e) => {
       if (!e || e.key === "iedc_hero_news_v1") loadNews();
     };
     window.addEventListener("iedc_news_updated", loadNews);
     window.addEventListener("storage", onStorage);
     return () => {
+      cancelled = true;
       window.removeEventListener("iedc_news_updated", loadNews);
       window.removeEventListener("storage", onStorage);
     };

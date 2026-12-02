@@ -10,6 +10,7 @@ import { motion } from "framer-motion";
 import ANNOUNCEMENTS from "@/data/announcements";
 import ShaderButton from "@/components/ShaderButton";
 import { CountingNumber } from "@/components/ui/counting-number";
+import { fetchSiteContent } from "@/lib/db";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -235,8 +236,23 @@ export default function HeroSection() {
     };
 
     loadNews();
+
+    let cancelled = false;
+    fetchSiteContent("hero_news").then((remote) => {
+      if (!cancelled && Array.isArray(remote)) {
+        setActiveAnn(remote.filter((n) => n && n.active !== false && n.title));
+        setTickerIdx(0);
+        try {
+          localStorage.setItem("iedc_hero_news_v1", JSON.stringify(remote));
+        } catch {}
+      }
+    });
+
     window.addEventListener("iedc_news_updated", loadNews);
-    return () => window.removeEventListener("iedc_news_updated", loadNews);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("iedc_news_updated", loadNews);
+    };
   }, []);
 
   useEffect(() => {

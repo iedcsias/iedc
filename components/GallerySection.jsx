@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import ContactSheet from "@/components/ContactSheet";
 import { DEFAULT_GALLERY_CONFIG } from "@/data/gallery";
+import { fetchSiteContent } from "@/lib/db";
 
 export default function GallerySection() {
   const [config, setConfig] = useState(DEFAULT_GALLERY_CONFIG);
@@ -25,12 +26,24 @@ export default function GallerySection() {
     };
 
     syncConfig();
+
+    let cancelled = false;
+    fetchSiteContent("gallery_config").then((remote) => {
+      if (!cancelled && remote && typeof remote === "object") {
+        setConfig({ ...DEFAULT_GALLERY_CONFIG, ...remote });
+        try {
+          localStorage.setItem("iedc_gallery_config_v1", JSON.stringify(remote));
+        } catch {}
+      }
+    });
+
     const onStorage = (e) => {
       if (!e || e.key === "iedc_gallery_config_v1") syncConfig();
     };
     window.addEventListener("iedc_gallery_updated", syncConfig);
     window.addEventListener("storage", onStorage);
     return () => {
+      cancelled = true;
       window.removeEventListener("iedc_gallery_updated", syncConfig);
       window.removeEventListener("storage", onStorage);
     };

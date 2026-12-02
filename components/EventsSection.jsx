@@ -6,6 +6,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import ANNOUNCEMENTS from "@/data/announcements";
 import SITE_CONFIG from "@/data/site-config";
+import { fetchSiteContent } from "@/lib/db";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -144,8 +145,21 @@ export default function EventsSection() {
 
     loadFromStorage();
 
+    let cancelled = false;
+    fetchSiteContent("upcoming_events").then((remote) => {
+      if (!cancelled && Array.isArray(remote)) {
+        setEvents(normalize(remote));
+        try {
+          localStorage.setItem("iedc_upcoming_events_v1", JSON.stringify(remote));
+        } catch {}
+      }
+    });
+
     window.addEventListener("iedc_events_updated", loadFromStorage);
-    return () => window.removeEventListener("iedc_events_updated", loadFromStorage);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("iedc_events_updated", loadFromStorage);
+    };
   }, []);
 
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];

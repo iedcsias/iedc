@@ -6,6 +6,7 @@ import SITE_DATA from "@/data/content-2026-27";
 import DEFAULT_ACTIVITIES from "@/data/activities";
 import LightRays from "./LightRays";
 import { CardContainer, CardBody, CardItem } from "./ui/3d-card";
+import { fetchSiteContent } from "@/lib/db";
 
 export default function ProgrammesSection() {
   const progs = (SITE_DATA.programmes || []).slice();
@@ -37,12 +38,28 @@ export default function ProgrammesSection() {
     };
 
     syncActivities();
+
+    let cancelled = false;
+    fetchSiteContent("activities").then((remote) => {
+      if (!cancelled && Array.isArray(remote)) {
+        const visible = remote.filter((item) => item && item.active !== false);
+        if (visible.length > 0) {
+          setCards(visible);
+          setActiveIndex((prev) => Math.min(prev, visible.length - 1));
+        }
+        try {
+          localStorage.setItem("iedc_activities_v1", JSON.stringify(remote));
+        } catch {}
+      }
+    });
+
     const onStorage = (e) => {
       if (!e || e.key === "iedc_activities_v1") syncActivities();
     };
     window.addEventListener("iedc_activities_updated", syncActivities);
     window.addEventListener("storage", onStorage);
     return () => {
+      cancelled = true;
       window.removeEventListener("iedc_activities_updated", syncActivities);
       window.removeEventListener("storage", onStorage);
     };

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import SITE_DATA from "@/data/content-2026-27";
 import DEFAULT_GALLERY_PHOTOS from "@/data/gallery";
+import { fetchSiteContent } from "@/lib/db";
 
 /**
  * ContactSheet: High-Performance Canvas & Animation Stream
@@ -49,12 +50,25 @@ export default function ContactSheet({
     };
 
     syncGallery();
+
+    let cancelled = false;
+    fetchSiteContent("gallery_photos").then((remote) => {
+      if (!cancelled && Array.isArray(remote)) {
+        const visible = remote.filter((item) => item && item.active !== false && item.src);
+        if (visible.length > 0) setImagesList(visible);
+        try {
+          localStorage.setItem("iedc_gallery_photos_v1", JSON.stringify(remote));
+        } catch {}
+      }
+    });
+
     const onStorage = (e) => {
       if (!e || e.key === "iedc_gallery_photos_v1") syncGallery();
     };
     window.addEventListener("iedc_gallery_updated", syncGallery);
     window.addEventListener("storage", onStorage);
     return () => {
+      cancelled = true;
       window.removeEventListener("iedc_gallery_updated", syncGallery);
       window.removeEventListener("storage", onStorage);
     };
