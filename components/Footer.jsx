@@ -49,15 +49,15 @@ export default function Footer() {
         );
       });
 
-      // Mobile: Smooth rise up from bottom with 3D tilt tailored to mobile viewport height
+      // Mobile: Smooth rise up from bottom with 3D tilt, completing well before bottom edge
       mm.add("(max-width: 768px)", () => {
         gsap.fromTo(
           bigWordRef.current,
           {
-            y: 60,
-            rotateX: -40,
+            y: 48,
+            rotateX: -35,
             transformOrigin: "50% 100%",
-            scale: 0.9,
+            scale: 0.92,
             opacity: 0,
           },
           {
@@ -68,14 +68,32 @@ export default function Footer() {
             ease: "power2.out",
             scrollTrigger: {
               trigger: footerRef.current,
-              start: "top 90%",
-              end: "bottom 100%",
-              scrub: 0.5,
+              start: "top 95%",
+              end: "top 62%",
+              scrub: 0.35,
               invalidateOnRefresh: true,
             },
           }
         );
       });
+
+      // Refresh ScrollTrigger if dynamic content above the footer changes document height
+      let refreshTimer;
+      const ro =
+        typeof ResizeObserver !== "undefined"
+          ? new ResizeObserver(() => {
+              clearTimeout(refreshTimer);
+              refreshTimer = setTimeout(() => {
+                ScrollTrigger.refresh();
+              }, 150);
+            })
+          : null;
+      if (ro && document.body) ro.observe(document.body);
+
+      return () => {
+        clearTimeout(refreshTimer);
+        if (ro) ro.disconnect();
+      };
     },
     { scope: footerRef }
   );
@@ -108,7 +126,7 @@ export default function Footer() {
 
       // Guard against race conditions where element is 0 width/height initially
       width = Math.max(300, measuredWidth);
-      height = Math.max(120, measuredHeight);
+      height = Math.max(100, measuredHeight);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       
       canvas.width = width * dpr;
