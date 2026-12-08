@@ -49,15 +49,16 @@ export default function Footer() {
         );
       });
 
-      // Mobile: Smooth rise up from bottom with 3D tilt, completing well before bottom edge
+      // Mobile: Trigger directly on the signature element so the rise-from-bottom transition
+      // plays right as "IEDC SIAS" enters view and finishes before the bottom bar
       mm.add("(max-width: 768px)", () => {
         gsap.fromTo(
           bigWordRef.current,
           {
-            y: 48,
-            rotateX: -35,
+            y: 56,
+            rotateX: -40,
             transformOrigin: "50% 100%",
-            scale: 0.92,
+            scale: 0.9,
             opacity: 0,
           },
           {
@@ -67,10 +68,10 @@ export default function Footer() {
             opacity: 1,
             ease: "power2.out",
             scrollTrigger: {
-              trigger: footerRef.current,
-              start: "top 95%",
-              end: "top 62%",
-              scrub: 0.35,
+              trigger: bigWordRef.current,
+              start: "top 102%",
+              end: "bottom 92%",
+              scrub: 0.4,
               invalidateOnRefresh: true,
             },
           }
